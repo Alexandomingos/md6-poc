@@ -427,6 +427,7 @@ const SEED = () => ({
     leituraRetirada:true,
     leituraAbastecimento:false,
     leituraDevolucao:false,
+    devContagem:'conferir', // devolução: 'nao' | 'mostrar' | 'conferir'
     login:'ambos',        // 'cracha' | 'matricula' | 'ambos'
     leitor:'RFID',        // 'RFID' | 'NFC'
     segFator:'bio_senha', // ao entrar pela matrícula: 'senha' | 'biometria' | 'bio_senha'
@@ -437,7 +438,8 @@ const SEED = () => ({
   log:{ret:[],dev:[],ab:[],inc:[],acc:[],abt:[]},
   bloqueio:{},
 });
-let D = SEED();
+function initUlt(){ D.gavetas.forEach(g=>{ if(g.sku&&!g.ultCont) g.ultCont={v:g.qtd, em:'03/12/2026 17:20', por:'Ana Ribeiro', origem:'Inventário'}; }); }
+let D = SEED(); initUlt();
 
 const LEVELS = [
   {key:'dept', t:'Departamento'},
@@ -674,11 +676,13 @@ V['ret-dados'] = () => {
   </div>`;
 };
 function retSteps(){ return ['Retirar','Contar',...(D.cfg.leituraRetirada?['Ler código']:[]),'Fechar']; }
-function drawerBar(cur){
+function drawerBar(cur){ return gavBar(R.gaveta, R.doorClosed, retSteps(), cur); }
+function ultTxt(g){ const u=g.ultCont; return u?`<b>${u.v}</b> peça${u.v===1?'':'s'} em ${esc(u.em)} por ${esc(u.por)} (${esc(u.origem.toLowerCase())})`:'sem contagem registrada'; }
+function gavBar(gav, closed, st, cur){
   // cur = nomes das etapas em andamento; as anteriores aparecem como feitas
-  const st=retSteps(), first=Math.min(...cur.map(c=>st.indexOf(c)));
-  return `<div class="dbar ${R.doorClosed?'closed':''}"><img src="${MD6_IMG}" alt="MD6"><div>
-    <div class="dst">GAVETA ${R.gaveta} ${R.doorClosed?'FECHADA':'ABERTA'}</div>
+  const first=Math.min(...cur.map(c=>st.indexOf(c)));
+  return `<div class="dbar ${closed?'closed':''}"><img src="${MD6_IMG}" alt="MD6"><div>
+    <div class="dst">GAVETA ${gav} ${closed?'FECHADA':'ABERTA'}</div>
     <div class="steps">${st.map((x,i)=>`<span class="${cur.includes(x)?'cur':i<first?'done':''}">${i<first?'✓ ':''}${x}</span>`).join('')}</div></div></div>`;
 }
 V['ret-contagem'] = () => {
@@ -757,16 +761,51 @@ V['dev-qtd'] = () => {
     <div class="card pad item-h"><div class="pic">${toolPic(c)}</div><div><div class="nm">${esc(sku(c).nome)}</div><div class="cd">Código: ${c}${DV.lida?' · código lido ✓':''}</div></div></div>
     <div class="panel p-info">${I.info}<div><b class="t">Esta ferramenta é guardada na gaveta ${g.id}</b>${gs.length>1?`Configurada também em: ${gs.filter(x=>x.id!==g.id).map(x=>x.id).join(', ')}. `:''}Espaço livre na gaveta ${g.id}: ${livre} de ${g.cap}${g.cap===1?' (gaveta de 1 ferramenta por vez)':''}.</div></div>
     ${gs.length>1?`<div class="filters">${gs.map(x=>`<button class="chipf ${x.id===g.id?'on':''}" data-a="devG" data-x="${x.id}">Gaveta ${x.id} · ${x.qtd}/${x.cap}</button>`).join('')}</div>`:''}
+    ${D.cfg.devContagem!=='nao'?`<div class="card pad"><div class="sec-t">${I.boxes} Última contagem da gaveta ${g.id}</div>
+      <div style="font-size:15px">${ultTxt(g)}</div>
+      <div class="hint">${D.cfg.devContagem==='conferir'?'Depois de colocar as ferramentas, com a gaveta aberta, você vai contar quantas peças há na gaveta para confirmar a devolução.':'Informação para conferência.'}</div></div>`:''}
     <div class="card pad"><div class="field"><label>Quantidade devolvida</label>
       <div class="stepper"><button data-a="dqtd" data-d="-1">−</button><span class="v">${DV.qtd}</span><button data-a="dqtd" data-d="1">+</button></div></div></div>
     ${livre<=0?`<div class="panel p-bad">${I.warn}<div><b class="t">Gaveta cheia</b>Escolha outra gaveta configurada para esta ferramenta ou fale com o abastecedor.</div></div>`:''}
     <button class="btn btn-teal btn-lg btn-block" data-a="devGo" ${livre<=0||DV.qtd<1?'disabled':''}>Abrir gaveta ${g.id} e devolver</button>
   </div>`;
 };
+const devSteps=()=>['Colocar','Contar','Fechar'];
+V['dev-contagem'] = () => {
+  const g=D.gavetas.find(x=>x.id===DV.gaveta);
+  return header('Devolução', `Gaveta ${g.id} aberta · coloque e conte`) + `<div class="body stack">
+    ${gavBar(g.id, DV.closed, devSteps(), ['Colocar','Contar'])}
+    <div class="panel p-info">${I.info}<div><b class="t">Coloque as ${DV.qtd} unidade${DV.qtd>1?'s':''} de ${esc(sku(DV.sku).nome)} na gaveta ${g.id}</b>Depois, com a gaveta aberta, conte quantas peças ficaram na gaveta.</div></div>
+    <div class="kpis" style="grid-template-columns:repeat(2,1fr);margin:0">
+      <div class="kpi"><div class="v">${g.ultCont?g.ultCont.v:'—'}</div><div class="l">última contagem${g.ultCont?` · ${esc(g.ultCont.em)} · ${esc(g.ultCont.por)}`:''}</div></div>
+      <div class="kpi"><div class="v">+${DV.qtd}</div><div class="l">sendo devolvidas agora</div></div>
+    </div>
+    <div class="card pad"><div class="field"><label>Quantas peças há na gaveta ${g.id} agora?</label>
+      <div class="stepper"><button data-a="dcnt" data-d="-1">−</button><input id="dcnt" class="bignum" style="width:150px;height:62px" inputmode="numeric" placeholder="—" value="${DV.cont===null?'':DV.cont}"><button data-a="dcnt" data-d="1">+</button></div></div></div>
+    <button class="btn btn-teal btn-lg btn-block" data-a="dcntConfirm" ${DV.cont===null?'disabled':''}>Confirmar contagem</button>
+  </div>`;
+};
+V['dev-contres'] = () => {
+  const r=DV.cnt, g=D.gavetas.find(x=>x.id===DV.gaveta);
+  return header('Devolução', `Gaveta ${g.id} · conferência da contagem`) + `<div class="body stack">
+    ${gavBar(g.id, DV.closed, devSteps(), ['Contar'])}
+    ${r.ok?`<div class="panel p-ok">${I.ok}<div><b class="t">A contagem confere</b>Saldo anterior ${r.esp-DV.qtd} + ${DV.qtd} devolvida${DV.qtd>1?'s':''} = ${r.esp} peças na gaveta.</div></div>`
+    :`<div class="panel p-bad">${I.warn}<div><b class="t">A contagem não confere — inconsistência registrada</b>Esperado: <b>${r.esp}</b> (saldo ${r.esp-DV.qtd} + ${DV.qtd} devolvida${DV.qtd>1?'s':''}) · Contado: <b>${r.inf}</b> · Diferença: <b>${r.inf-r.esp>0?'+':''}${r.inf-r.esp}</b>. A supervisão foi avisada.</div></div>
+      <button class="btn btn-ghost btn-lg" data-a="devRecount">Contei errado — contar de novo</button>`}
+    <button class="btn btn-teal btn-lg btn-block" data-a="devAfterCount">Continuar: fechar a gaveta</button>
+  </div>`;
+};
+V['dev-fechar'] = () => header('Devolução', `Último passo · feche a gaveta ${DV.gaveta}`) + `<div class="body stack">
+    ${gavBar(DV.gaveta, false, devSteps(), ['Fechar'])}
+    <div class="card pad closebox"><img src="${MD6_IMG}" alt="MD6"><h3 style="margin:0;font-size:22px">Feche a gaveta ${DV.gaveta} para concluir</h3>
+      <p class="lede" style="margin:0">A devolução só é registrada quando o equipamento detecta a gaveta fechada.</p>
+      <div style="color:var(--ink-2);display:flex;gap:6px;align-items:center">${I.lock} Aguardando o sensor da gaveta...</div>
+      <button class="btn btn-teal btn-lg" data-a="devClose">Simular fechamento da gaveta ${DV.gaveta}</button></div>
+  </div>`;
 V['dev-ok'] = () => {
   const g=D.gavetas.find(x=>x.id===DV.gaveta);
   return header('Devolução concluída','') + `<div class="body stack">
-    <div class="panel p-ok">${I.ok}<div><b class="t">Devolução registrada</b>A ferramenta voltou para a gaveta configurada.</div></div>
+    <div class="panel ${DV.cnt&&!DV.cnt.ok?'p-warn':'p-ok'}">${DV.cnt&&!DV.cnt.ok?I.warn:I.ok}<div><b class="t">Devolução registrada</b>${DV.cnt?(DV.cnt.ok?'A contagem da gaveta conferiu com a quantidade devolvida.':`A contagem não conferiu (esperado ${DV.cnt.esp}, contado ${DV.cnt.inf}); a inconsistência está com a supervisão.`):'A ferramenta voltou para a gaveta configurada.'}</div></div>
     <div class="card pad item-h"><div class="pic">${toolPic(DV.sku)}</div><div><div class="nm">${esc(sku(DV.sku).nome)}</div><div class="cd">Código: ${DV.sku}</div></div></div>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
       <div class="kpi"><div class="v">${DV.qtd}</div><div class="l">quantidade devolvida</div></div>
@@ -854,7 +893,7 @@ V.estoque = () => {
     ${rows.map(r=>{const list=gs.filter(g=>g.id[0]===r&&show(g)); if(!list.length) return ''; return `<div class="rowlbl">Fileira ${r}</div><div class="drawers">${list.map(g=>{const st=gStatus(g),pc=g.sku?Math.round(100*g.qtd/g.cap):0;return `<div class="drw ${st}">
       <div class="top"><span class="g">${g.id}</span><span class="s">${ST_LABEL[st]}</span></div>
       <div class="n">${g.sku?esc(sku(g.sku).nome)+` <span style="color:var(--muted);font-weight:400">· ${g.sku}</span>`:'Sem ferramenta configurada'}</div>
-      ${g.sku?`<div class="bar"><i style="width:${pc}%;background:${color[st]}"></i></div><div class="q">${g.qtd} de ${g.cap} · mínimo ${g.min}${g.cap===1?' · 1 por vez':''}</div>`:`<div class="q">Capacidade ${g.cap}</div>`}
+      ${g.sku?`<div class="bar"><i style="width:${pc}%;background:${color[st]||'var(--red)'}"></i></div><div class="q">${g.qtd} de ${g.cap} · mínimo ${g.min}${g.cap===1?' · 1 por vez':''}</div>${g.ultCont?`<div class="q">Última contagem: ${g.ultCont.v} · ${esc(g.ultCont.em.slice(0,16))}</div>`:''}`:`<div class="q">Capacidade ${g.cap}</div>`}
     </div>`;}).join('')}</div>`;}).join('')}
   </div>`;
 };
@@ -862,7 +901,7 @@ V.estoque = () => {
 /* ---------------- RELATÓRIOS ---------------- */
 const REP={
   ret:{t:'Retiradas', f:'relatorio_retiradas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade'],['dept','Departamento'],['pn','PN'],['op','Operação'],['maq','Máquina'],['est','Estágio'],['rel','Relógio informado'],['relAnt','Última leitura'],['cont','Contagem (esperado / contado)'],['div','Divergência'],['gav','Gaveta de origem']], fil:[['user','Colaborador'],['nome','Ferramenta'],['maq','Máquina'],['div','Divergência']]},
-  dev:{t:'Devoluções', f:'relatorio_devolucoes', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade devolvida'],['gav','Gaveta'],['depois','Estoque da gaveta após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta']]},
+  dev:{t:'Devoluções', f:'relatorio_devolucoes', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade devolvida'],['gav','Gaveta'],['ult','Última contagem antes'],['cont','Contagem (esperado / contado)'],['div','Divergência'],['depois','Estoque da gaveta após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta'],['div','Divergência']]},
   ab:{t:'Abastecimentos', f:'relatorio_abastecimentos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['gav','Gaveta'],['qtd','Quantidade abastecida'],['depois','Estoque após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta']]},
   abt:{t:'Aberturas de gaveta', f:'relatorio_aberturas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['gav','Gaveta'],['ferr','Ferramenta'],['estoque','Estoque na gaveta'],['motivo','Motivo']], fil:[['user','Colaborador'],['gav','Gaveta'],['motivo','Motivo']]},
   acc:{t:'Acessos', f:'relatorio_acessos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['metodo','Forma de entrada'],['res','Resultado']], fil:[['user','Colaborador'],['metodo','Forma de entrada'],['res','Resultado']]},
@@ -894,7 +933,7 @@ V.relatorios = () => {
 };
 function cell(k,r){
   const v=r[k];
-  if(k==='div') return `<span class="pill ${v==='Sim'?'bad':'ok'}">${esc(v)}</span>`;
+  if(k==='div') return v==='—'||v==null?'—':`<span class="pill ${v==='Sim'?'bad':'ok'}">${esc(v)}</span>`;
   if(k==='status') return `<span class="pill ${!v?'warn':v.startsWith('Estornada')||v.startsWith('Descartada')?'info':'ok'}">${esc(v||'Pendente')}</span>`;
   if(k==='tipo'&&RS.tab==='inc') return `<span class="pill bad">${esc(v)}</span>`;
   return esc(v??'—');
@@ -946,6 +985,8 @@ V.config = () => {
     <div class="card pad"><div class="sec-t">${I.dolly} Abastecimento e devolução</div>
       ${sw('leituraAbastecimento','Abastecer só com leitura de código','Desligado: escolhe a ferramenta, informa a quantidade e a gaveta abre. Ligado: a gaveta só abre depois da leitura do código certo.')}
       ${sw('leituraDevolucao','Devolver só com leitura de código','Desligado: o colaborador escolhe a ferramenta na lista. Ligado: precisa ler o código.')}
+      <div class="tg"><div class="tx"><b>Contagem da gaveta na devolução</b><span>Mostrar a última contagem da gaveta e, se quiser, pedir a contagem com a gaveta aberta para confirmar a quantidade devolvida. Divergência vira inconsistência.</span></div>
+        <select class="num" style="width:260px" data-cfgs="devContagem"><option value="conferir" ${c.devContagem==='conferir'?'selected':''}>Mostrar e pedir a contagem</option><option value="mostrar" ${c.devContagem==='mostrar'?'selected':''}>Só mostrar a última contagem</option><option value="nao" ${c.devContagem==='nao'?'selected':''}>Não mostrar nem pedir</option></select></div>
     </div>
     <div class="card pad"><div class="sec-t">${I.boxes} Gavetas</div>
       <p class="lede">Cada gaveta guarda um único tipo de ferramenta (SKU). Pode ser de várias unidades ou de 1 ferramenta por vez. Só é possível trocar a ferramenta de uma gaveta vazia.</p>
@@ -969,7 +1010,7 @@ V.config = () => {
 /* =====================================================================
    RENDER + AÇÕES
    ===================================================================== */
-const NOBACK=new Set(['login','login-2fa','menu','ret-contagem','ret-contagem-res','ret-scan','ret-fechar','ret-ok','dev-ok','ab-ok']);
+const NOBACK=new Set(['login','login-2fa','menu','ret-contagem','ret-contagem-res','ret-scan','ret-fechar','ret-ok','dev-contagem','dev-contres','dev-fechar','dev-ok','ab-ok']);
 function footer(){
   if(NOBACK.has(S.screen)) return '';
   let prim='';
@@ -995,6 +1036,7 @@ function render(){
   const lu=$('#lu'); if(lu){ lu.oninput=e=>{S.loginBuf=e.target.value.replace(/\D/g,'');}; lu.onkeydown=e=>{if(e.key==='Enter') A.login();}; }
   const q=$('#q'); if(q){ q.oninput=e=>{ const st=S.screen.startsWith('ret')?R:S.screen.startsWith('dev')?DV:AB; st.q=e.target.value; const pos=e.target.selectionStart; render(); const n=$('#q'); n.focus(); n.setSelectionRange(pos,pos); }; }
   const cn=$('#cnt'); if(cn){ cn.oninput=e=>{ const v=e.target.value.replace(/\D/g,''); e.target.value=v; R.contado=v===''?null:Math.min(999,+v); const b=document.querySelector('[data-a=cntConfirm]'); if(b) b.disabled=R.contado===null; }; }
+  const dc=$('#dcnt'); if(dc){ dc.oninput=e=>{ const v=e.target.value.replace(/\D/g,''); e.target.value=v; DV.cont=v===''?null:Math.min(999,+v); const b=document.querySelector('[data-a=dcntConfirm]'); if(b) b.disabled=DV.cont===null; }; }
   const rel=$('#rel'); if(rel){ rel.oninput=e=>{ R.relogio=e.target.value.replace(/\D/g,''); e.target.value=R.relogio; }; }
 }
 
@@ -1006,6 +1048,12 @@ function addInc(r){ const rec={data:now(), user:S.user.nome, ...r}; D.log.inc.pu
 const A = {
   back, home:()=>home(),
   logout(){
+    const devAnd=['dev-contagem','dev-contres','dev-fechar'].includes(S.screen)&&DV&&!DV.done;
+    if(devAnd&&!S.forceOut){
+      confirmBox({t:`Devolução em andamento na gaveta ${DV.gaveta}`, p:`Se sair agora, a devolução <b>não será contabilizada</b>, a gaveta ${DV.gaveta} fica marcada para conferência e a supervisão recebe um alerta.`, yes:'Sair mesmo assim', no:'Continuar a devolução', tone:'p-bad'},
+        ()=>{ const g=D.gavetas.find(x=>x.id===DV.gaveta); addInc({kind:'aband', tipo:`Devolução não concluída (${DV.cnt?'gaveta não fechada':'sem contagem'})`, ref:`${sku(DV.sku).nome} · ${DV.sku}`, gav:g.id, esp:'—', inf:'—', dif:'—', gId:g.id}); if(!DV.cnt) g.conferir=true; DV.done=true; S.forceOut=true; A.logout(); S.forceOut=false; }, ()=>{});
+      return;
+    }
     const emAndamento=['ret-contagem','ret-contagem-res','ret-scan','ret-fechar'].includes(S.screen)&&R&&!R.committed;
     if(emAndamento&&!S.forceOut){
       confirmBox({t:`Retirada em andamento na gaveta ${R.gaveta}`, p:`Se sair agora${R.cnt?'':' sem a contagem'}, a retirada <b>não será contabilizada</b>, a gaveta ${R.gaveta} fica marcada para conferência e a supervisão recebe um alerta.`, yes:'Sair mesmo assim', no:'Continuar a retirada', tone:'p-bad'},
@@ -1101,6 +1149,7 @@ const A = {
   afterCount(){
     const g=D.gavetas.find(x=>x.id===R.gaveta);
     g.qtd = R.cnt.inf;                       // a contagem informada passa a ser o saldo
+    g.ultCont={v:R.cnt.inf, em:now(), por:S.user.nome, origem:'Retirada'};
     if(R.cntInc) R.incs.push(R.cntInc);
     if(D.cfg.leituraRetirada){ S.scanVal=''; S.scanErr=''; go('ret-scan'); } else finishRet();
   },
@@ -1112,11 +1161,37 @@ const A = {
   dqtd(t){ const g=D.gavetas.find(x=>x.id===DV.gaveta); DV.qtd=Math.max(1,Math.min(g.cap-g.qtd,DV.qtd+ +t.dataset.d)); render(); },
   devGo(){
     const g=D.gavetas.find(x=>x.id===DV.gaveta);
+    if(D.cfg.devContagem==='conferir'){
+      DV.cont=null; DV.cnt=null; DV.inc=null; DV.closed=false; DV.done=false; DV.ultAntes=g.ultCont?`${g.ultCont.v} (${g.ultCont.em})`:'—';
+      wait('Aguardando equipamento...',`Destravando a gaveta ${g.id}`,1100,()=>{ S.stack=['menu']; S.screen='dev-contagem'; render(); });
+      return;
+    }
+    DV.ultAntes=g.ultCont?`${g.ultCont.v} (${g.ultCont.em})`:'—';
     wait('Aguardando equipamento...',`Destravando a gaveta ${g.id}`,1100,()=>door(()=>{
       g.qtd+=DV.qtd;
-      D.log.dev.push({data:now(),user:S.user.nome,mat:S.user.u,nome:sku(DV.sku).nome,sku:DV.sku,qtd:DV.qtd,gav:g.id,depois:`${g.qtd}/${g.cap}`,leit:DV.lida?'Sim':'Não'});
+      D.log.dev.push({data:now(),user:S.user.nome,mat:S.user.u,nome:sku(DV.sku).nome,sku:DV.sku,qtd:DV.qtd,gav:g.id,ult:DV.ultAntes,cont:'—',div:'—',depois:`${g.qtd}/${g.cap}`,leit:DV.lida?'Sim':'Não'});
       S.stack=['menu']; S.screen='dev-ok'; render();
     }));
+  },
+
+  dcnt(t){ const g=D.gavetas.find(x=>x.id===DV.gaveta); DV.cont=Math.max(0,Math.min(g.cap,(DV.cont===null?0:DV.cont)+ +t.dataset.d)); render(); },
+  dcntConfirm(){
+    const g=D.gavetas.find(x=>x.id===DV.gaveta), esp=g.qtd+DV.qtd, inf=DV.cont;
+    DV.cnt={ok:esp===inf, esp, inf};
+    if(!DV.cnt.ok) DV.inc=addInc({kind:'cont', tipo:'Contagem na devolução', ref:`${sku(DV.sku).nome} · ${DV.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
+    S.screen='dev-contres'; render();
+  },
+  devRecount(){ if(DV.inc){ const i=D.log.inc.indexOf(DV.inc); if(i>=0) D.log.inc.splice(i,1); DV.inc=null; } S.screen='dev-contagem'; render(); },
+  devAfterCount(){
+    const g=D.gavetas.find(x=>x.id===DV.gaveta);
+    g.qtd=DV.cnt.inf; g.conferir=false;          // a contagem passa a ser o saldo
+    g.ultCont={v:DV.cnt.inf, em:now(), por:S.user.nome, origem:'Devolução'};
+    S.screen='dev-fechar'; render();
+  },
+  devClose(){
+    const g=D.gavetas.find(x=>x.id===DV.gaveta);
+    D.log.dev.push({data:now(),user:S.user.nome,mat:S.user.u,nome:sku(DV.sku).nome,sku:DV.sku,qtd:DV.qtd,gav:g.id,ult:DV.ultAntes,cont:`${DV.cnt.esp} / ${DV.cnt.inf}`,div:DV.cnt.ok?'Não':'Sim',depois:`${g.qtd}/${g.cap}`,leit:DV.lida?'Sim':'Não'});
+    DV.done=true; S.stack=['menu']; S.screen='dev-ok'; render();
   },
 
   /* abastecimento */
@@ -1286,7 +1361,7 @@ document.getElementById('app').addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.rf==='q'){ RS.f[RS.tab].q=t.value; const pos=t.selectionStart; render(); const n=document.querySelector('[data-rf="q"]'); n.focus(); n.setSelectionRange(pos,pos); }
 });
-document.getElementById('btnReset').onclick=()=>{ D=SEED(); S={screen:'login',user:null,stack:[],loginBuf:'',loginErr:'',overlay:null}; RS={tab:'ret',f:{ret:{},dev:{},ab:{},inc:{},acc:{},abt:{}}}; EF='todas'; render(); };
+document.getElementById('btnReset').onclick=()=>{ D=SEED(); initUlt(); S={screen:'login',user:null,stack:[],loginBuf:'',loginErr:'',overlay:null}; RS={tab:'ret',f:{ret:{},dev:{},ab:{},inc:{},acc:{},abt:{}}}; EF='todas'; render(); };
 setInterval(()=>{ if(S.screen==='menu'&&!S.overlay){ const st=document.querySelector('.hdr .st'); if(st){ const d=new Date(); st.textContent=d.toLocaleDateString('pt-BR',{weekday:'long'})+', '+d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR'); } } },1000);
 render();
 </script>
