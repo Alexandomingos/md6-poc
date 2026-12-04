@@ -391,8 +391,8 @@ const SEED = () => ({
     '30872':{nome:'Inserto TNMG 160404', ic:'inserto'},
     '41209':{nome:'Fresa de topo 10 mm', ic:'fresa'},
     '41215':{nome:'Fresa de topo 6 mm', ic:'fresa'},
-    '52230':{nome:'Chave Allen 5 mm', ic:'chave'},
-    '60110':{nome:'Alargador 12 mm H7', ic:'alarg'},
+    '52230':{nome:'Chave Allen 5 mm', ic:'chave', cb:false},
+    '60110':{nome:'Alargador 12 mm H7', ic:'alarg', cb:false},
   },
   // gavetas: sku null = livre; cap 1 = uma ferramenta por vez
   gavetas:[
@@ -490,6 +490,9 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const fmtN=n=>Number(n).toLocaleString('pt-BR');
 const now=()=>{const d=new Date();return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});};
 const sku=c=>D.skus[c];
+const temCb=c=>D.skus[c]&&D.skus[c].cb!==false;   // a ferramenta tem código de barras?
+const lerRet=()=>D.cfg.leituraRetirada&&R.sku&&temCb(R.sku);
+const lerDev=c=>D.cfg.leituraDevolucao&&temCb(c);
 const gavetasDe=c=>D.gavetas.filter(g=>g.sku===c);
 const estoque=c=>gavetasDe(c).reduce((s,g)=>s+g.qtd,0);
 const maq=id=>D.maqs.find(m=>m.id===id);
@@ -675,7 +678,7 @@ V['ret-dados'] = () => {
     <button class="btn btn-teal btn-lg btn-block" data-a="retConfirm">Destravar gaveta</button>
   </div>`;
 };
-function retSteps(){ return ['Retirar','Contar',...(D.cfg.leituraRetirada?['Ler código']:[]),'Fechar']; }
+function retSteps(){ return ['Retirar','Contar',...(lerRet()?['Ler código']:[]),'Fechar']; }
 function drawerBar(cur){ return gavBar(R.gaveta, R.doorClosed, retSteps(), cur); }
 function ultTxt(g){ const u=g.ultCont; return u?`<b>${u.v}</b> peça${u.v===1?'':'s'} em ${esc(u.em)} por ${esc(u.por)} (${esc(u.origem.toLowerCase())})`:'sem contagem registrada'; }
 function gavBar(gav, closed, st, cur){
@@ -689,6 +692,7 @@ V['ret-contagem'] = () => {
   const g=D.gavetas.find(x=>x.id===R.gaveta);
   return header('Retirada de Ferramentas', `Gaveta ${g.id} aberta · retire e conte`) + `<div class="body stack">
     ${drawerBar(['Retirar','Contar'])}
+    ${D.cfg.leituraRetirada&&!temCb(R.sku)?`<div class="panel p-info">${I.barcode}<div>${esc(sku(R.sku).nome)} não tem código de barras cadastrado: a confirmação é feita só pela contagem.</div></div>`:''}
     ${R.doorClosed?`<div class="panel p-warn">${I.warn}<div><b class="t">A gaveta ${g.id} foi fechada antes da contagem</b>A retirada só termina com a contagem. Informe o que você contou antes de fechar ou reabra a gaveta para contar. <b>A supervisão já foi avisada.</b></div></div>
       <button class="btn btn-out btn-lg" data-a="retReopen">Reabrir gaveta ${g.id} para contar</button>`
     :`<div class="panel p-info">${I.info}<div><b class="t">Com a gaveta aberta: retire ${R.qtd} unidade${R.qtd>1?'s':''} de ${esc(sku(R.sku).nome)}</b>Em seguida, ainda com a gaveta aberta, conte quantas peças <b>ficaram</b> e informe abaixo.</div></div>`}
@@ -706,7 +710,7 @@ V['ret-contagem-res'] = () => {
     ${r.ok?`<div class="panel p-ok">${I.ok}<div><b class="t">Contagem confere</b>Nenhuma inconsistência foi gerada.</div></div>`
     :`<div class="panel p-bad">${I.warn}<div><b class="t">A contagem não confere — inconsistência registrada</b>Esperado pelo sistema: <b>${r.esp}</b> · Informado: <b>${r.inf}</b> · Diferença: <b>${r.inf-r.esp>0?'+':''}${r.inf-r.esp}</b>. A retirada continua e o supervisor trata depois.</div></div>
       <button class="btn btn-ghost btn-lg" data-a="recount">Contei errado — contar de novo</button>`}
-    <button class="btn btn-teal btn-lg btn-block" data-a="afterCount">${D.cfg.leituraRetirada?'Continuar: ler o código':R.doorClosed?'Concluir retirada':'Continuar: fechar a gaveta'}</button>
+    <button class="btn btn-teal btn-lg btn-block" data-a="afterCount">${lerRet()?'Continuar: ler o código':R.doorClosed?'Concluir retirada':'Continuar: fechar a gaveta'}</button>
   </div>`;
 };
 V['ret-scan'] = () => scanScreen('Retirada de Ferramentas', `Leia o código de barras de ${esc(sku(R.sku).nome)} que você retirou.`, R.sku, 'retScan', '', drawerBar(['Ler código']));
@@ -751,7 +755,8 @@ V['dev-lista'] = () => {
     <div class="grid">${list.map(c=>{const gs=gavetasDe(c);return `<div class="prod">
       <div class="pic">${toolPic(c)}</div><div class="nm">${esc(sku(c).nome)}</div><div class="cd">${c}</div>
       <div class="gv">Gaveta${gs.length>1?'s':''} ${gs.map(g=>g.id).join(', ')}</div>
-      <button class="btn btn-teal" data-a="devPick" data-x="${c}">${scan?'Simular leitura':'Selecionar'}</button></div>`;}).join('')}</div>
+      ${scan&&!temCb(c)?`<div class="cd" style="color:var(--amber)">Sem código de barras</div>`:''}
+      <button class="btn btn-teal" data-a="devPick" data-x="${c}">${lerDev(c)?'Simular leitura':'Selecionar'}</button></div>`;}).join('')}</div>
   </div>`;
 };
 V['dev-qtd'] = () => {
@@ -841,7 +846,7 @@ V['ab-pos'] = () => {
         <div class="stepper sm"><button data-a="abQ" data-x="${g.id}" data-d="-1">-</button><span class="v">${v}</span><button data-a="abQ" data-x="${g.id}" data-d="1">+</button></div>
         <button class="max" data-a="abMax" data-x="${g.id}">Máx</button>
         ${AB.opened[g.id]?`<div class="done">✓ Abastecida +${AB.opened[g.id]}</div>`:''}
-        <button class="open" data-a="abOne" data-x="${g.id}" ${v?'':'disabled'}>${D.cfg.leituraAbastecimento?'Ler código e abrir':'Abrir gaveta'} ${g.id}</button></div>`;}).join('')}</div>
+        <button class="open" data-a="abOne" data-x="${g.id}" ${v?'':'disabled'}>${D.cfg.leituraAbastecimento&&temCb(g.sku)?'Ler código e abrir':'Abrir gaveta'} ${g.id}</button></div>`;}).join('')}</div>
     </div>`).join('')}
   </div>`;
 };
@@ -905,7 +910,7 @@ const REP={
   ab:{t:'Abastecimentos', f:'relatorio_abastecimentos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['gav','Gaveta'],['qtd','Quantidade abastecida'],['depois','Estoque após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta']]},
   abt:{t:'Aberturas de gaveta', f:'relatorio_aberturas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['gav','Gaveta'],['ferr','Ferramenta'],['estoque','Estoque na gaveta'],['motivo','Motivo']], fil:[['user','Colaborador'],['gav','Gaveta'],['motivo','Motivo']]},
   acc:{t:'Acessos', f:'relatorio_acessos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['metodo','Forma de entrada'],['res','Resultado']], fil:[['user','Colaborador'],['metodo','Forma de entrada'],['res','Resultado']]},
-  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['tipo','Tipo'],['user','Colaborador'],['status','Tratativa']]},
+  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['nivel','Nível'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['nivel','Nível'],['tipo','Tipo'],['user','Colaborador'],['status','Tratativa']]},
 };
 let RS={tab:'ret', f:{ret:{},dev:{},ab:{},inc:{},acc:{},abt:{}}};
 function repRows(){
@@ -921,6 +926,7 @@ V.relatorios = () => {
   const opts=k=>[...new Set(D.log[RS.tab].map(r=>k==='status'?(r.status||'Pendente'):r[k]))].filter(v=>v!==undefined&&v!=='').sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
   return header('Relatórios','Tudo o que foi feito no equipamento nesta demonstração') + `<div class="body">
     <div class="tabs">${Object.entries(REP).map(([k,v])=>`<button class="tab ${RS.tab===k?'on':''}" data-a="rtab" data-x="${k}">${v.t}<span class="c">${D.log[k].length}</span></button>`).join('')}</div>
+    ${RS.tab==='inc'&&D.log.inc.length?incResumo():''}
     <div class="rfil">${R0.fil.map(([k,l])=>`<label>${l}<select data-rf="${k}"><option value="">Todos</option>${opts(k).map(v=>`<option ${f[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`).join('')}
       <label>Busca<input type="search" data-rf="q" value="${esc(f.q||'')}" placeholder="nome, código, gaveta..."></label></div>
     <div class="rbar"><span>${rows.length} registro(s)</span><span style="flex:1"></span><span class="msg" id="rmsg"></span>
@@ -931,11 +937,21 @@ V.relatorios = () => {
     </tbody></table></div>
   </div>`;
 };
+function incResumo(){
+  const por={};
+  D.log.inc.forEach(i=>{ const u=por[i.user]||(por[i.user]={av:0,cont:0,rel:0,fech:0}); if(i.kind==='aviso') u.av++; else if(i.kind==='cont') u.cont++; else if(i.kind==='rel') u.rel++; else u.fech++; });
+  const rows=Object.entries(por).sort((a,b)=>(b[1].av+b[1].cont)-(a[1].av+a[1].cont));
+  return `<div class="card pad" style="margin-bottom:12px"><div class="sec-t">${I.chart} Acompanhamento por colaborador</div>
+    <table class="ct"><thead><tr><th>Colaborador</th><th>Contagens corrigidas (aviso)</th><th>Contagens divergentes</th><th>Relógio inconsistente</th><th>Sem contagem / não concluída</th></tr></thead><tbody>
+    ${rows.map(([u,v])=>`<tr><td><b>${esc(u)}</b></td><td>${v.av?`<span class="pill warn">${v.av}</span>`:'0'}</td><td>${v.cont?`<span class="pill bad">${v.cont}</span>`:'0'}</td><td>${v.rel}</td><td>${v.fech}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
 function cell(k,r){
   const v=r[k];
   if(k==='div') return v==='—'||v==null?'—':`<span class="pill ${v==='Sim'?'bad':'ok'}">${esc(v)}</span>`;
-  if(k==='status') return `<span class="pill ${!v?'warn':v.startsWith('Estornada')||v.startsWith('Descartada')?'info':'ok'}">${esc(v||'Pendente')}</span>`;
-  if(k==='tipo'&&RS.tab==='inc') return `<span class="pill bad">${esc(v)}</span>`;
+  if(k==='status') return `<span class="pill ${!v?'warn':v.startsWith('Aviso')?'info':v.startsWith('Estornada')||v.startsWith('Descartada')?'info':'ok'}">${esc(v||'Pendente')}</span>`;
+  if(k==='nivel') return `<span class="pill ${v==='Aviso'?'warn':'bad'}">${esc(v||'Inconsistência')}</span>`;
+  if(k==='tipo'&&RS.tab==='inc') return `<span class="pill ${r.nivel==='Aviso'?'warn':'bad'}">${esc(v)}</span>`;
   return esc(v??'—');
 }
 function incActions(r){
@@ -980,13 +996,19 @@ V.config = () => {
       ${sw('pedirRelogio','Pedir o relógio (contador) da máquina','Só aparece para máquinas com relógio cadastrado.')}
       ${sw('validarRelogio','Comparar o relógio com a última leitura','Número menor que a última leitura, ou com salto acima do limite, gera inconsistência.')}
       <div class="tg"><div class="tx"><b>Salto máximo aceito no relógio</b><span>Diferença máxima entre duas leituras da mesma máquina.</span></div><input class="num" type="number" min="1" data-cfgv="saltoMax" value="${c.saltoMax}"></div>
-      ${sw('leituraRetirada','Confirmar a retirada lendo o código de barras','Depois da contagem, o colaborador lê o código da ferramenta.')}
+      ${sw('leituraRetirada','Confirmar a retirada lendo o código de barras','Depois da contagem, o colaborador lê o código da ferramenta. Só para ferramentas com código de barras (ver Ferramentas).')}
     </div>
     <div class="card pad"><div class="sec-t">${I.dolly} Abastecimento e devolução</div>
       ${sw('leituraAbastecimento','Abastecer só com leitura de código','Desligado: escolhe a ferramenta, informa a quantidade e a gaveta abre. Ligado: a gaveta só abre depois da leitura do código certo.')}
       ${sw('leituraDevolucao','Devolver só com leitura de código','Desligado: o colaborador escolhe a ferramenta na lista. Ligado: precisa ler o código.')}
       <div class="tg"><div class="tx"><b>Contagem da gaveta na devolução</b><span>Mostrar a última contagem da gaveta e, se quiser, pedir a contagem com a gaveta aberta para confirmar a quantidade devolvida. Divergência vira inconsistência.</span></div>
         <select class="num" style="width:260px" data-cfgs="devContagem"><option value="conferir" ${c.devContagem==='conferir'?'selected':''}>Mostrar e pedir a contagem</option><option value="mostrar" ${c.devContagem==='mostrar'?'selected':''}>Só mostrar a última contagem</option><option value="nao" ${c.devContagem==='nao'?'selected':''}>Não mostrar nem pedir</option></select></div>
+    </div>
+    <div class="card pad"><div class="sec-t">${I.barcode} Ferramentas</div>
+      <p class="lede">Marque quais ferramentas têm código de barras. Nas que não têm, o sistema não pede a leitura (retirada, devolução e abastecimento), mesmo com a leitura ligada; a confirmação fica pela contagem.</p>
+      <table class="ct"><thead><tr><th>Código</th><th>Ferramenta</th><th>Tem código de barras</th></tr></thead><tbody>
+      ${Object.entries(D.skus).map(([k,v])=>`<tr><td><b>${k}</b></td><td>${esc(v.nome)}</td><td><label class="sw"><input type="checkbox" data-cb="${k}" ${v.cb!==false?'checked':''}><i></i></label></td></tr>`).join('')}
+      </tbody></table>
     </div>
     <div class="card pad"><div class="sec-t">${I.boxes} Gavetas</div>
       <p class="lede">Cada gaveta guarda um único tipo de ferramenta (SKU). Pode ser de várias unidades ou de 1 ferramenta por vez. Só é possível trocar a ferramenta de uma gaveta vazia.</p>
@@ -1043,7 +1065,13 @@ function render(){
 function wait(t,p,ms,next){ const mm=p&&p.match(/gavetas? .+$/); S.doorLabel=mm?mm[0]:''; S.overlay={kind:'wait',t,p}; render(); setTimeout(()=>{ S.overlay=null; next(); },ms); }
 function door(next){ S.overlay={kind:'door'}; S.afterDoor=next; render(); }
 function confirmBox(o,yes,no){ S.overlay={kind:'confirm',...o}; S.ovYes=yes; S.ovNo=no; render(); }
-function addInc(r){ const rec={data:now(), user:S.user.nome, ...r}; D.log.inc.push(rec); return rec; }
+function toAviso(inc,op){
+  // a 1ª contagem errada não some: vira aviso para acompanhar quem erra com frequência
+  inc.kind='aviso'; inc.nivel='Aviso'; inc.tipo=`Contagem corrigida pelo operador (${op})`;
+  inc.first=inc.inf; inc.inf=`${inc.first} → recontando`; inc.status='Aviso: operador recontou';
+}
+function fechaAviso(av,esp,inf){ av.inf=`${av.first} → ${inf}`; av.status= inf===esp ? 'Aviso: recontagem conferiu' : 'Aviso: recontagem ainda diverge'; }
+function addInc(r){ const rec={data:now(), user:S.user.nome, nivel:'Inconsistência', ...r}; D.log.inc.push(rec); return rec; }
 
 const A = {
   back, home:()=>home(),
@@ -1134,6 +1162,7 @@ const A = {
   cntConfirm(){
     const g=D.gavetas.find(x=>x.id===R.gaveta), esp=g.qtd-R.qtd, inf=R.contado;
     R.cnt={ok:esp===inf, esp, inf}; g.conferir=false;
+    if(R.aviso){ fechaAviso(R.aviso,esp,inf); R.aviso=null; }
     if(!R.cnt.ok) R.cntInc=addInc({kind:'cont', tipo:'Contagem da gaveta', ref:`${sku(R.sku).nome} · ${R.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
     go('ret-contagem-res');
   },
@@ -1145,18 +1174,18 @@ const A = {
   retAbandon(){ A.logout(); },
   retReopen(){ wait('Aguardando equipamento...',`Reabrindo a gaveta ${R.gaveta}`,900,()=>{ R.doorClosed=false; render(); }); },
   retClose(){ R.doorClosed=true; commitRet(); },
-  recount(){ if(R.cntInc){ const i=D.log.inc.indexOf(R.cntInc); if(i>=0) D.log.inc.splice(i,1); R.cntInc=null; } S.stack.pop(); S.screen='ret-contagem'; render(); },
+  recount(){ if(R.cntInc){ toAviso(R.cntInc,'retirada'); R.aviso=R.cntInc; R.cntInc=null; } S.stack.pop(); S.screen='ret-contagem'; render(); },
   afterCount(){
     const g=D.gavetas.find(x=>x.id===R.gaveta);
     g.qtd = R.cnt.inf;                       // a contagem informada passa a ser o saldo
     g.ultCont={v:R.cnt.inf, em:now(), por:S.user.nome, origem:'Retirada'};
     if(R.cntInc) R.incs.push(R.cntInc);
-    if(D.cfg.leituraRetirada){ S.scanVal=''; S.scanErr=''; go('ret-scan'); } else finishRet();
+    if(lerRet()){ S.scanVal=''; S.scanErr=''; go('ret-scan'); } else finishRet();
   },
   retScan(t){ if(t.dataset.ok==='1'){ S.scanVal=R.sku; S.scanErr=''; render(); setTimeout(finishRet,400); } else { S.scanVal='78912'+Math.floor(1e5+Math.random()*9e5); S.scanErr=`O código lido não é de ${esc(sku(R.sku).nome)} (${R.sku}). Leia o código da ferramenta que você retirou.`; render(); } },
 
   /* devolução */
-  devPick(t){ const c=t.dataset.x; DV.sku=c; DV.lida=D.cfg.leituraDevolucao; const gs=gavetasDe(c); DV.gaveta=(gs.find(g=>g.qtd<g.cap)||gs[0]).id; DV.qtd=1; go('dev-qtd'); },
+  devPick(t){ const c=t.dataset.x; DV.sku=c; DV.lida=lerDev(c); const gs=gavetasDe(c); DV.gaveta=(gs.find(g=>g.qtd<g.cap)||gs[0]).id; DV.qtd=1; go('dev-qtd'); },
   devG(t){ DV.gaveta=t.dataset.x; DV.qtd=1; render(); },
   dqtd(t){ const g=D.gavetas.find(x=>x.id===DV.gaveta); DV.qtd=Math.max(1,Math.min(g.cap-g.qtd,DV.qtd+ +t.dataset.d)); render(); },
   devGo(){
@@ -1178,10 +1207,11 @@ const A = {
   dcntConfirm(){
     const g=D.gavetas.find(x=>x.id===DV.gaveta), esp=g.qtd+DV.qtd, inf=DV.cont;
     DV.cnt={ok:esp===inf, esp, inf};
+    if(DV.aviso){ fechaAviso(DV.aviso,esp,inf); DV.aviso=null; }
     if(!DV.cnt.ok) DV.inc=addInc({kind:'cont', tipo:'Contagem na devolução', ref:`${sku(DV.sku).nome} · ${DV.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
     S.screen='dev-contres'; render();
   },
-  devRecount(){ if(DV.inc){ const i=D.log.inc.indexOf(DV.inc); if(i>=0) D.log.inc.splice(i,1); DV.inc=null; } S.screen='dev-contagem'; render(); },
+  devRecount(){ if(DV.inc){ toAviso(DV.inc,'devolução'); DV.aviso=DV.inc; DV.inc=null; } S.screen='dev-contagem'; render(); },
   devAfterCount(){
     const g=D.gavetas.find(x=>x.id===DV.gaveta);
     g.qtd=DV.cnt.inf; g.conferir=false;          // a contagem passa a ser o saldo
@@ -1285,7 +1315,13 @@ function commitRet(){
 function abOpen(ids){
   if(!ids.length) return;
   AB.queue=ids; AB.qi=0;
-  if(D.cfg.leituraAbastecimento){ S.scanVal=''; S.scanErr=''; go('ab-scan'); return; }
+  if(D.cfg.leituraAbastecimento){
+    const comCb=ids.filter(id=>temCb(D.gavetas.find(x=>x.id===id).sku)), semCb=ids.filter(id=>!comCb.includes(id));
+    const lerDepois=()=>{ if(comCb.length){ AB.queue=comCb; AB.qi=0; S.scanVal=''; S.scanErr=''; go('ab-scan'); } else abAfter(); };
+    if(semCb.length) wait('Aguardando equipamento...',`Destravando ${semCb.length>1?'as gavetas':'a gaveta'} ${semCb.join(', ')} (ferramenta sem código de barras)`,1100,()=>door(()=>{ semCb.forEach(id=>applyAb(id,false)); lerDepois(); }));
+    else lerDepois();
+    return;
+  }
   wait('Aguardando equipamento...',`Destravando ${ids.length>1?'as gavetas':'a gaveta'} ${ids.join(', ')}`,1100,()=>door(()=>{ ids.forEach(id=>applyAb(id,false)); abAfter(); }));
 }
 function abAfter(){
@@ -1348,6 +1384,7 @@ document.getElementById('app').addEventListener('change',e=>{
   if(t.dataset.a2==='linkKey'){ CF.linkKey=t.value; render(); }
   if(t.dataset.link){ const L=links(D.cfg.niveis); const cur=L[CF.linkKey]||[]; L[CF.linkKey]=t.checked?[...cur,t.dataset.link]:cur.filter(s=>s!==t.dataset.link); }
   if(t.dataset.mr!==undefined){ D.maqs[+t.dataset.mr].relogio=t.checked; }
+  if(t.dataset.cb){ D.skus[t.dataset.cb].cb=t.checked; }
   if(t.dataset.g!==undefined){
     const g=D.gavetas[+t.dataset.g], k=t.dataset.gk;
     if(k==='sku') g.sku=t.value||null;
