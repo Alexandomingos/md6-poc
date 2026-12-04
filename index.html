@@ -278,6 +278,20 @@ table.ct input[type=number]{width:76px}
 .ovbox .lock{color:var(--ink-2);font-size:14.5px;display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px}
 .ovbox .lock svg{width:16px;height:16px}
 
+.dbar{display:flex;gap:14px;align-items:center;background:#fff;border:2px solid var(--green);border-radius:14px;padding:10px 16px}
+.dbar img{width:52px;height:66px;object-fit:contain;flex:0 0 auto}
+.dst{font-weight:800;font-size:18px;color:var(--green);display:flex;align-items:center;gap:8px;letter-spacing:.02em}
+.dst:before{content:"";width:11px;height:11px;border-radius:50%;background:var(--green);animation:blink 1.2s infinite}
+.dbar.closed{border-color:var(--amber)} .dbar.closed .dst{color:var(--amber)} .dbar.closed .dst:before{background:var(--amber);animation:none}
+@keyframes blink{50%{opacity:.25}}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.steps span{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--bg);color:var(--muted)}
+.steps span.done{background:var(--green-l);color:var(--green)}
+.steps span.cur{background:var(--teal);color:#fff}
+.closebox{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.closebox img{width:170px}
+.closebox svg{width:16px;height:16px;flex:0 0 auto}
+.linkbtn{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:4px;align-self:center}
 .foot{display:flex;gap:10px;align-items:center;padding:12px 18px;background:#fff;border-top:1px solid var(--line);flex:0 0 auto}
 .foot .sp{flex:1}
 .foot .btn{padding:14px 20px;font-size:17px}
@@ -500,8 +514,8 @@ function overlay(){
   const o=S.overlay; if(!o) return '';
   if(o.kind==='wait') return `<div class="ov"><div class="ovbox"><div class="loader"><i></i></div><h3>${o.t||'Aguardando equipamento...'}</h3>${o.p?`<p>${o.p}</p>`:''}</div></div>`;
   if(o.kind==='door') return `<div class="ov" style="background:rgba(70,78,82,.82)"><div class="ovbox">
-      <div class="alarm">${I.warn} GAVETA ABERTA</div>
-      <p style="font-weight:700;font-size:17px;margin-top:16px">Feche a gaveta do equipamento.</p>
+      <div class="alarm" style="background:var(--amber-l);color:var(--amber)">${I.warn} ${(S.doorLabel||'gaveta').toUpperCase()} ABERTA</div>
+      <p style="font-weight:700;font-size:17px;margin-top:16px">Coloque ou retire as ferramentas e feche a ${esc(S.doorLabel||'gaveta')}.</p>
       <img class="mach" src="${MD6_IMG}" alt="Equipamento MD6">
       <div class="lock">${I.lock} O sistema ficará bloqueado até o fechamento.</div>
       <button class="btn btn-teal btn-block" style="margin-top:18px" data-a="closeDoor">Simular fechamento da gaveta</button>
@@ -654,27 +668,48 @@ V['ret-dados'] = () => {
     <button class="btn btn-teal btn-lg btn-block" data-a="retConfirm">Destravar gaveta</button>
   </div>`;
 };
+function retSteps(){ return ['Retirar','Contar',...(D.cfg.leituraRetirada?['Ler código']:[]),'Fechar']; }
+function drawerBar(cur){
+  // cur = nomes das etapas em andamento; as anteriores aparecem como feitas
+  const st=retSteps(), first=Math.min(...cur.map(c=>st.indexOf(c)));
+  return `<div class="dbar ${R.doorClosed?'closed':''}"><img src="${MD6_IMG}" alt="MD6"><div>
+    <div class="dst">GAVETA ${R.gaveta} ${R.doorClosed?'FECHADA':'ABERTA'}</div>
+    <div class="steps">${st.map((x,i)=>`<span class="${cur.includes(x)?'cur':i<first?'done':''}">${i<first?'✓ ':''}${x}</span>`).join('')}</div></div></div>`;
+}
 V['ret-contagem'] = () => {
   const g=D.gavetas.find(x=>x.id===R.gaveta);
-  return header('Retirada de Ferramentas', `Gaveta ${g.id} destravada`) + `<div class="body stack">
-    <div class="panel p-info">${I.info}<div><b class="t">Retire ${R.qtd} unidade${R.qtd>1?'s':''} de ${esc(sku(R.sku).nome)} da gaveta ${g.id}</b>Depois conte quantas peças <b>ficaram</b> na gaveta e informe abaixo.</div></div>
+  return header('Retirada de Ferramentas', `Gaveta ${g.id} aberta · retire e conte`) + `<div class="body stack">
+    ${drawerBar(['Retirar','Contar'])}
+    ${R.doorClosed?`<div class="panel p-warn">${I.warn}<div><b class="t">A gaveta ${g.id} foi fechada antes da contagem</b>A retirada só termina com a contagem. Informe o que você contou antes de fechar ou reabra a gaveta para contar.</div></div>
+      <button class="btn btn-out btn-lg" data-a="retReopen">Reabrir gaveta ${g.id} para contar</button>`
+    :`<div class="panel p-info">${I.info}<div><b class="t">Com a gaveta aberta: retire ${R.qtd} unidade${R.qtd>1?'s':''} de ${esc(sku(R.sku).nome)}</b>Em seguida, ainda com a gaveta aberta, conte quantas peças <b>ficaram</b> e informe abaixo.</div></div>`}
     <div class="card pad"><div class="field"><label>Quantas peças ficaram na gaveta ${g.id}?</label>
       <div class="stepper"><button data-a="cnt" data-d="-1">−</button><input id="cnt" class="bignum" style="width:150px;height:62px" inputmode="numeric" placeholder="—" value="${R.contado===null?'':R.contado}"><button data-a="cnt" data-d="1">+</button></div><div class="hint" style="text-align:center">Conte as peças na gaveta. O sistema não mostra o número esperado.</div></div></div>
     <button class="btn btn-teal btn-lg btn-block" data-a="cntConfirm" ${R.contado===null?'disabled':''}>Confirmar contagem</button>
+    ${R.doorClosed?'':`<button class="linkbtn" data-a="simEarlyClose">Demonstração: simular gaveta fechada antes da contagem</button>`}
   </div>`;
 };
 V['ret-contagem-res'] = () => {
   const r=R.cnt;
-  return header('Retirada de Ferramentas', `Gaveta ${R.gaveta} · Conferência`) + `<div class="body stack">
+  return header('Retirada de Ferramentas', `Gaveta ${R.gaveta} · conferência da contagem`) + `<div class="body stack">
+    ${drawerBar(['Contar'])}
     ${r.ok?`<div class="panel p-ok">${I.ok}<div><b class="t">Contagem confere</b>Nenhuma inconsistência foi gerada.</div></div>`
     :`<div class="panel p-bad">${I.warn}<div><b class="t">A contagem não confere — inconsistência registrada</b>Esperado pelo sistema: <b>${r.esp}</b> · Informado: <b>${r.inf}</b> · Diferença: <b>${r.inf-r.esp>0?'+':''}${r.inf-r.esp}</b>. A retirada continua e o supervisor trata depois.</div></div>
       <button class="btn btn-ghost btn-lg" data-a="recount">Contei errado — contar de novo</button>`}
-    <button class="btn btn-teal btn-lg btn-block" data-a="afterCount">Continuar</button>
+    <button class="btn btn-teal btn-lg btn-block" data-a="afterCount">${D.cfg.leituraRetirada?'Continuar: ler o código':R.doorClosed?'Concluir retirada':'Continuar: fechar a gaveta'}</button>
   </div>`;
 };
-V['ret-scan'] = () => scanScreen('Retirada de Ferramentas', `Leia o código de barras de ${esc(sku(R.sku).nome)} para confirmar`, R.sku, 'retScan');
-function scanScreen(title, msg, code, act, extra=''){
+V['ret-scan'] = () => scanScreen('Retirada de Ferramentas', `Leia o código de barras de ${esc(sku(R.sku).nome)} que você retirou.`, R.sku, 'retScan', '', drawerBar(['Ler código']));
+V['ret-fechar'] = () => header('Retirada de Ferramentas', `Último passo · feche a gaveta ${R.gaveta}`) + `<div class="body stack">
+    ${drawerBar(['Fechar'])}
+    <div class="card pad closebox"><img src="${MD6_IMG}" alt="MD6"><h3 style="margin:0;font-size:22px">Feche a gaveta ${R.gaveta} para concluir</h3>
+      <p class="lede" style="margin:0">A retirada só é registrada quando o equipamento detecta a gaveta fechada.</p>
+      <div class="lock" style="color:var(--ink-2);display:flex;gap:6px;align-items:center">${I.lock} Aguardando o sensor da gaveta...</div>
+      <button class="btn btn-teal btn-lg" data-a="retClose">Simular fechamento da gaveta ${R.gaveta}</button></div>
+  </div>`;
+function scanScreen(title, msg, code, act, extra='', top=''){
   return header(title, 'Confirmação por código de barras') + `<div class="body stack">
+    ${top}
     <div class="card pad item-h"><div class="pic">${toolPic(code)}</div><div><div class="nm">${esc(sku(code).nome)}</div><div class="cd">Código: ${code}</div></div></div>
     ${extra}
     <div class="scan">
@@ -926,7 +961,7 @@ V.config = () => {
 /* =====================================================================
    RENDER + AÇÕES
    ===================================================================== */
-const NOBACK=new Set(['login','login-2fa','menu','ret-contagem','ret-contagem-res','ret-scan','ret-ok','dev-ok','ab-ok']);
+const NOBACK=new Set(['login','login-2fa','menu','ret-contagem','ret-contagem-res','ret-scan','ret-fechar','ret-ok','dev-ok','ab-ok']);
 function footer(){
   if(NOBACK.has(S.screen)) return '';
   let prim='';
@@ -955,7 +990,7 @@ function render(){
   const rel=$('#rel'); if(rel){ rel.oninput=e=>{ R.relogio=e.target.value.replace(/\D/g,''); e.target.value=R.relogio; }; }
 }
 
-function wait(t,p,ms,next){ S.overlay={kind:'wait',t,p}; render(); setTimeout(()=>{ S.overlay=null; next(); },ms); }
+function wait(t,p,ms,next){ const mm=p&&p.match(/gavetas? .+$/); S.doorLabel=mm?mm[0]:''; S.overlay={kind:'wait',t,p}; render(); setTimeout(()=>{ S.overlay=null; next(); },ms); }
 function door(next){ S.overlay={kind:'door'}; S.afterDoor=next; render(); }
 function confirmBox(o,yes,no){ S.overlay={kind:'confirm',...o}; S.ovYes=yes; S.ovNo=no; render(); }
 function addInc(r){ D.log.inc.push({data:now(), user:S.user.nome, ...r}); return r; }
@@ -1038,6 +1073,9 @@ const A = {
     if(!R.cnt.ok) R.cntInc=addInc({kind:'cont', tipo:'Contagem da gaveta', ref:`${sku(R.sku).nome} · ${R.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
     go('ret-contagem-res');
   },
+  simEarlyClose(){ R.doorClosed=true; render(); },
+  retReopen(){ wait('Aguardando equipamento...',`Reabrindo a gaveta ${R.gaveta}`,900,()=>{ R.doorClosed=false; render(); }); },
+  retClose(){ R.doorClosed=true; commitRet(); },
   recount(){ if(R.cntInc){ D.log.inc.splice(D.log.inc.indexOf(R.cntInc),1); R.cntInc=null; } S.stack.pop(); S.screen='ret-contagem'; render(); },
   afterCount(){
     const g=D.gavetas.find(x=>x.id===R.gaveta);
@@ -1119,11 +1157,14 @@ function alertBox(t,p){ confirmBox({t,p,yes:'Ok',no:'Fechar',tone:'p-warn'},()=>
 function openRetDrawer(){
   // escolhe a gaveta da ferramenta com saldo suficiente e menor estoque (esvazia antes)
   const gs=gavetasDe(R.sku).filter(g=>g.qtd>=R.qtd).sort((a,b)=>a.qtd-b.qtd);
-  R.gaveta=gs[0].id; R.contado=null; R.cntInc=null;
+  R.gaveta=gs[0].id; R.contado=null; R.cntInc=null; R.doorClosed=false;
   wait('Aguardando equipamento...',`Destravando a gaveta ${R.gaveta}`,1200,()=>go('ret-contagem'));
 }
 function finishRet(){
-  door(()=>{
+  if(R.doorClosed) commitRet(); else { S.stack=['menu']; S.screen='ret-fechar'; render(); }
+}
+function commitRet(){
+  (()=>{
     const m=machineOfRet(), lvl=i=>{ if(i>=R.path.length) return '—'; const c=children(i,R.path.slice(0,i)).find(x=>x.id===R.path[i]); return `${c.k} – ${c.n}`; };
     if(needClock()&&R.relOk) D.relogio[m]={v:+R.relogio,em:now(),por:S.user.nome};
     D.log.ret.push({data:now(),user:S.user.nome,mat:S.user.u,nome:sku(R.sku).nome,sku:R.sku,qtd:R.qtd,
@@ -1131,7 +1172,7 @@ function finishRet(){
       rel:R.relogio?fmtN(R.relogio):'—',relAnt:R.relAnt!=null?fmtN(R.relAnt):'—',
       cont:`${R.cnt.esp} / ${R.cnt.inf}`,div:R.cnt.ok?'Não':'Sim',gav:R.gaveta});
     S.stack=['menu']; S.screen='ret-ok'; render();
-  });
+  })();
 }
 function abOpen(ids){
   if(!ids.length) return;
