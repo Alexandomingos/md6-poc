@@ -203,13 +203,10 @@ input,select{font:inherit}
 .drw.low{border-left-color:var(--amber);background:#FFFBF2}
 .drw.empty{border-left-color:var(--red);background:#FFF7F7}
 .drw.free{border-left-color:var(--line-2);border-style:dashed;background:transparent}
-<<<<<<< HEAD
-=======
 .drw.check{border-left-color:var(--red);background:#FFF4F4;border-color:#F2C4C4}
 .drw.check .s{background:var(--red);color:#fff}
 .alerts{margin:0 auto 18px;max-width:560px}
 .alerts ul{margin:6px 0 10px;padding-left:18px}
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
 .drw .top{display:flex;justify-content:space-between;align-items:center}
 .drw .g{font-weight:800;font-size:18px}
 .drw .s{font-size:11.5px;font-weight:800;border-radius:6px;padding:3px 7px;text-transform:uppercase;letter-spacing:.03em}
@@ -495,13 +492,8 @@ const gavetasDe=c=>D.gavetas.filter(g=>g.sku===c);
 const estoque=c=>gavetasDe(c).reduce((s,g)=>s+g.qtd,0);
 const maq=id=>D.maqs.find(m=>m.id===id);
 const toolPic=c=>TOOLICON[sku(c).ic]||TOOLICON.broca;
-<<<<<<< HEAD
-function gStatus(g){ if(!g.sku) return 'free'; if(g.qtd===0) return 'empty'; if(g.qtd<=g.min && g.qtd<g.cap) return 'low'; return 'ok'; }
-const ST_LABEL={ok:'Ok',low:'Baixo',empty:'Vazia',free:'Livre'};
-=======
 function gStatus(g){ if(!g.sku) return 'free'; if(g.conferir) return 'check'; if(g.qtd===0) return 'empty'; if(g.qtd<=g.min && g.qtd<g.cap) return 'low'; return 'ok'; }
 const ST_LABEL={ok:'Ok',low:'Baixo',empty:'Vazia',free:'Livre',check:'Conferir'};
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
 
 /* ---------- estado de navegação ---------- */
 let S = {screen:'login', user:null, stack:[], loginBuf:'', loginErr:'', overlay:null};
@@ -622,10 +614,7 @@ V.menu = () => {
   const dt=d.toLocaleDateString('pt-BR',{weekday:'long'})+', '+d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR');
   const pend=D.log.inc.filter(i=>!i.status).length;
   return header(`Olá, ${esc(S.user.nome)}`, dt) + `<div class="body">
-<<<<<<< HEAD
-=======
     ${p==='Administrador'&&pend?`<div class="panel p-bad alerts">${I.warn}<div><b class="t">${pend} alerta${pend>1?'s':''} para a supervisão</b><ul>${D.log.inc.filter(i=>!i.status).slice(-3).reverse().map(i=>`<li>${esc(i.tipo)} · gaveta ${esc(i.gav)} · ${esc(i.user)}</li>`).join('')}</ul><button class="btn btn-red" style="padding:8px 14px;font-size:14px" data-a="goInc">Ver e tratar</button></div></div>`:''}
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
     <div class="menu-q">O que você deseja fazer?</div>
     <div class="tiles">${t.map(([a,l,ic])=>`<button class="tile" data-a="tile" data-x="${a}">${a==='relatorios'&&pend?`<span class="bd">${pend}</span>`:''}${ic}${l}</button>`).join('')}</div>
   </div>`;
@@ -696,21 +685,14 @@ V['ret-contagem'] = () => {
   const g=D.gavetas.find(x=>x.id===R.gaveta);
   return header('Retirada de Ferramentas', `Gaveta ${g.id} aberta · retire e conte`) + `<div class="body stack">
     ${drawerBar(['Retirar','Contar'])}
-<<<<<<< HEAD
-    ${R.doorClosed?`<div class="panel p-warn">${I.warn}<div><b class="t">A gaveta ${g.id} foi fechada antes da contagem</b>A retirada só termina com a contagem. Informe o que você contou antes de fechar ou reabra a gaveta para contar.</div></div>
-=======
     ${R.doorClosed?`<div class="panel p-warn">${I.warn}<div><b class="t">A gaveta ${g.id} foi fechada antes da contagem</b>A retirada só termina com a contagem. Informe o que você contou antes de fechar ou reabra a gaveta para contar. <b>A supervisão já foi avisada.</b></div></div>
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
       <button class="btn btn-out btn-lg" data-a="retReopen">Reabrir gaveta ${g.id} para contar</button>`
     :`<div class="panel p-info">${I.info}<div><b class="t">Com a gaveta aberta: retire ${R.qtd} unidade${R.qtd>1?'s':''} de ${esc(sku(R.sku).nome)}</b>Em seguida, ainda com a gaveta aberta, conte quantas peças <b>ficaram</b> e informe abaixo.</div></div>`}
     <div class="card pad"><div class="field"><label>Quantas peças ficaram na gaveta ${g.id}?</label>
       <div class="stepper"><button data-a="cnt" data-d="-1">−</button><input id="cnt" class="bignum" style="width:150px;height:62px" inputmode="numeric" placeholder="—" value="${R.contado===null?'':R.contado}"><button data-a="cnt" data-d="1">+</button></div><div class="hint" style="text-align:center">Conte as peças na gaveta. O sistema não mostra o número esperado.</div></div></div>
     <button class="btn btn-teal btn-lg btn-block" data-a="cntConfirm" ${R.contado===null?'disabled':''}>Confirmar contagem</button>
     ${R.doorClosed?'':`<button class="linkbtn" data-a="simEarlyClose">Demonstração: simular gaveta fechada antes da contagem</button>`}
-<<<<<<< HEAD
-=======
     <button class="linkbtn" data-a="retAbandon">Demonstração: colaborador sai sem contar</button>
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   </div>`;
 };
 V['ret-contagem-res'] = () => {
@@ -857,11 +839,7 @@ V['porta-lista'] = () => {
 let EF='todas';
 V.estoque = () => {
   const gs=D.gavetas, cnt=k=>gs.filter(g=>gStatus(g)===k).length;
-<<<<<<< HEAD
-  const show=g=>EF==='todas'||(EF==='alerta'&&['empty','low'].includes(gStatus(g)))||gStatus(g)===EF;
-=======
   const show=g=>EF==='todas'||(EF==='alerta'&&['empty','low','check'].includes(gStatus(g)))||gStatus(g)===EF;
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   const rows=[...new Set(gs.map(g=>g.id[0]))];
   const color={ok:'var(--green)',low:'var(--amber)',empty:'var(--red)',free:'var(--line-2)'};
   return header('Estoque','Situação de cada gaveta do equipamento') + `<div class="body">
@@ -871,10 +849,7 @@ V.estoque = () => {
       <div class="kpi"><div class="v">${cnt('ok')}</div><div class="l">com estoque ok</div></div>
       <div class="kpi"><div class="v">${cnt('free')}</div><div class="l">livres (sem ferramenta)</div></div>
     </div>
-<<<<<<< HEAD
-=======
     ${cnt('check')?`<div class="panel p-bad" style="margin-bottom:14px">${I.warn}<div><b class="t">${cnt('check')} gaveta(s) para conferir</b>Houve retirada sem contagem. O saldo dessas gavetas não é confiável até a próxima contagem ou a conferência do supervisor.</div></div>`:''}
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
     <div class="filters">${[['todas','Todas'],['alerta','Vazias e baixas'],['empty','Vazias'],['low','Baixas']].map(([k,l])=>`<button class="chipf ${EF===k?'on':''}" data-a="ef" data-x="${k}">${l}</button>`).join('')}</div>
     ${rows.map(r=>{const list=gs.filter(g=>g.id[0]===r&&show(g)); if(!list.length) return ''; return `<div class="rowlbl">Fileira ${r}</div><div class="drawers">${list.map(g=>{const st=gStatus(g),pc=g.sku?Math.round(100*g.qtd/g.cap):0;return `<div class="drw ${st}">
       <div class="top"><span class="g">${g.id}</span><span class="s">${ST_LABEL[st]}</span></div>
@@ -927,10 +902,7 @@ function cell(k,r){
 function incActions(r){
   if(r.status) return '—';
   const i=D.log.inc.indexOf(r);
-<<<<<<< HEAD
-=======
   if(r.kind==='fech'||r.kind==='aband') return `<button class="mini" data-a="incChk" data-x="${i}">Gaveta conferida</button>`;
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   return r.kind==='cont'
     ? `<div class="row" style="gap:6px"><button class="mini" data-a="incEst" data-x="${i}">Estornar (contou errado)</button><button class="mini" data-a="incOk" data-x="${i}">Confirmar diferença</button></div>`
     : `<div class="row" style="gap:6px"><button class="mini" data-a="incAcc" data-x="${i}">Aceitar leitura</button><button class="mini" data-a="incDesc" data-x="${i}">Descartar leitura</button></div>`;
@@ -1029,13 +1001,6 @@ function render(){
 function wait(t,p,ms,next){ const mm=p&&p.match(/gavetas? .+$/); S.doorLabel=mm?mm[0]:''; S.overlay={kind:'wait',t,p}; render(); setTimeout(()=>{ S.overlay=null; next(); },ms); }
 function door(next){ S.overlay={kind:'door'}; S.afterDoor=next; render(); }
 function confirmBox(o,yes,no){ S.overlay={kind:'confirm',...o}; S.ovYes=yes; S.ovNo=no; render(); }
-<<<<<<< HEAD
-function addInc(r){ D.log.inc.push({data:now(), user:S.user.nome, ...r}); return r; }
-
-const A = {
-  back, home:()=>home(),
-  logout(){ S={screen:'login',user:null,stack:[],loginBuf:'',loginErr:'',overlay:null}; render(); },
-=======
 function addInc(r){ const rec={data:now(), user:S.user.nome, ...r}; D.log.inc.push(rec); return rec; }
 
 const A = {
@@ -1049,7 +1014,6 @@ const A = {
     }
     S={screen:'login',user:null,stack:[],loginBuf:'',loginErr:'',overlay:null}; render();
   },
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   key(t){
     const k=t.dataset.k;
     if(S.screen==='login-2fa'){ if(k==='C') S.pin=''; else if(S.pin.length<6) S.pin+=k; S.f2Err=''; render(); return; }
@@ -1121,16 +1085,6 @@ const A = {
   cnt(t){ const g=D.gavetas.find(x=>x.id===R.gaveta); const base=R.contado===null?0:R.contado; R.contado=Math.max(0,Math.min(g.cap,base+ +t.dataset.d)); render(); },
   cntConfirm(){
     const g=D.gavetas.find(x=>x.id===R.gaveta), esp=g.qtd-R.qtd, inf=R.contado;
-<<<<<<< HEAD
-    R.cnt={ok:esp===inf, esp, inf};
-    if(!R.cnt.ok) R.cntInc=addInc({kind:'cont', tipo:'Contagem da gaveta', ref:`${sku(R.sku).nome} · ${R.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
-    go('ret-contagem-res');
-  },
-  simEarlyClose(){ R.doorClosed=true; render(); },
-  retReopen(){ wait('Aguardando equipamento...',`Reabrindo a gaveta ${R.gaveta}`,900,()=>{ R.doorClosed=false; render(); }); },
-  retClose(){ R.doorClosed=true; commitRet(); },
-  recount(){ if(R.cntInc){ D.log.inc.splice(D.log.inc.indexOf(R.cntInc),1); R.cntInc=null; } S.stack.pop(); S.screen='ret-contagem'; render(); },
-=======
     R.cnt={ok:esp===inf, esp, inf}; g.conferir=false;
     if(!R.cnt.ok) R.cntInc=addInc({kind:'cont', tipo:'Contagem da gaveta', ref:`${sku(R.sku).nome} · ${R.sku}`, gav:g.id, esp, inf, dif:(inf-esp>0?'+':'')+(inf-esp), gId:g.id, delta:inf-esp});
     go('ret-contagem-res');
@@ -1144,7 +1098,6 @@ const A = {
   retReopen(){ wait('Aguardando equipamento...',`Reabrindo a gaveta ${R.gaveta}`,900,()=>{ R.doorClosed=false; render(); }); },
   retClose(){ R.doorClosed=true; commitRet(); },
   recount(){ if(R.cntInc){ const i=D.log.inc.indexOf(R.cntInc); if(i>=0) D.log.inc.splice(i,1); R.cntInc=null; } S.stack.pop(); S.screen='ret-contagem'; render(); },
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   afterCount(){
     const g=D.gavetas.find(x=>x.id===R.gaveta);
     g.qtd = R.cnt.inf;                       // a contagem informada passa a ser o saldo
@@ -1198,11 +1151,8 @@ const A = {
   /* estoque / relatórios / config */
   ef(t){ EF=t.dataset.x; render(); },
   rtab(t){ RS.tab=t.dataset.x; render(); },
-<<<<<<< HEAD
-=======
   incChk(t){ const r=D.log.inc[+t.dataset.x]; const g=D.gavetas.find(x=>x.id===r.gId); if(g) g.conferir=false; r.status=`Gaveta conferida por ${S.user.nome}`; render(); },
   goInc(){ S.stack=['menu']; RS.tab='inc'; RS.f.inc={status:'Pendente'}; S.screen='relatorios'; render(); },
->>>>>>> 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
   exp(t){ exportRep(t.dataset.x); },
   incEst(t){ const r=D.log.inc[+t.dataset.x]; const g=D.gavetas.find(x=>x.id===r.gId); if(g) g.qtd=Math.max(0,Math.min(g.cap,g.qtd-r.delta)); r.status=`Estornada por ${S.user.nome}`; render(); },
   incOk(t){ D.log.inc[+t.dataset.x].status=`Diferença confirmada por ${S.user.nome}`; render(); },
@@ -1236,8 +1186,6 @@ function openRetDrawer(){
 function finishRet(){
   if(R.doorClosed) commitRet(); else { S.stack=['menu']; S.screen='ret-fechar'; render(); }
 }
-
-
 function abandonRet(){
   const g=D.gavetas.find(x=>x.id===R.gaveta);
   const etapa=!R.cnt?'sem contagem':(R.doorClosed?'sem leitura do código':'gaveta não fechada');
@@ -1246,7 +1194,6 @@ function abandonRet(){
   if(R.earlyInc&&!R.earlyInc.status) R.earlyInc.status='Substituída pelo alerta de retirada não concluída';
   R.committed=true;
 }
- 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
 function commitRet(){
   (()=>{
     const m=machineOfRet(), lvl=i=>{ if(i>=R.path.length) return '—'; const c=children(i,R.path.slice(0,i)).find(x=>x.id===R.path[i]); return `${c.k} – ${c.n}`; };
@@ -1255,11 +1202,8 @@ function commitRet(){
       dept:lvl(0),pn:lvl(1),op:lvl(2),maq:m?`${maq(m).k} – ${maq(m).n}`:'—',est:lvl(4),
       rel:R.relogio?fmtN(R.relogio):'—',relAnt:R.relAnt!=null?fmtN(R.relAnt):'—',
       cont:`${R.cnt.esp} / ${R.cnt.inf}`,div:R.cnt.ok?'Não':'Sim',gav:R.gaveta});
-
-
     if(R.earlyInc&&!R.earlyInc.status) R.earlyInc.status='Resolvida: contagem informada depois';
     R.committed=true;
- 0072960 (Gera alerta para operador que não efetivou a retirada(nao fez a contagem)deixando a gaveta aberta)
     S.stack=['menu']; S.screen='ret-ok'; render();
   })();
 }
