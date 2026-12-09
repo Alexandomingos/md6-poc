@@ -910,7 +910,7 @@ const REP={
   ab:{t:'Abastecimentos', f:'relatorio_abastecimentos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['gav','Gaveta'],['qtd','Quantidade abastecida'],['depois','Estoque após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta']]},
   abt:{t:'Aberturas de gaveta', f:'relatorio_aberturas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['gav','Gaveta'],['ferr','Ferramenta'],['estoque','Estoque na gaveta'],['motivo','Motivo']], fil:[['user','Colaborador'],['gav','Gaveta'],['motivo','Motivo']]},
   acc:{t:'Acessos', f:'relatorio_acessos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['metodo','Forma de entrada'],['res','Resultado']], fil:[['user','Colaborador'],['metodo','Forma de entrada'],['res','Resultado']]},
-  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['nivel','Nível'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['nivel','Nível'],['tipo','Tipo'],['user','Colaborador'],['status','Tratativa']]},
+  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['nivel','Nível'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['maq','Máquina'],['rel','Relógio'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['nivel','Nível'],['tipo','Tipo'],['maq','Máquina'],['user','Colaborador'],['status','Tratativa']]},
 };
 let RS={tab:'ret', f:{ret:{},dev:{},ab:{},inc:{},acc:{},abt:{}}};
 function repRows(){
@@ -1071,7 +1071,13 @@ function toAviso(inc,op){
   inc.first=inc.inf; inc.inf=`${inc.first} → recontando`; inc.status='Aviso: operador recontou';
 }
 function fechaAviso(av,esp,inf){ av.inf=`${av.first} → ${inf}`; av.status= inf===esp ? 'Aviso: recontagem conferiu' : 'Aviso: recontagem ainda diverge'; }
-function addInc(r){ const rec={data:now(), user:S.user.nome, nivel:'Inconsistência', ...r}; D.log.inc.push(rec); return rec; }
+function retCtx(){
+  // máquina e relógio da retirada em andamento (para o relatório de inconsistências)
+  if(!R||!R.sku||!S.screen.startsWith('ret')) return {maq:'—', rel:'—'};
+  const m=machineOfRet();
+  return {maq:m?`${maq(m).k} – ${maq(m).n}`:'—', rel:R.relogio?fmtN(R.relogio):'—'};
+}
+function addInc(r){ const rec={data:now(), user:S.user.nome, nivel:'Inconsistência', ...retCtx(), ...r}; D.log.inc.push(rec); return rec; }
 
 const A = {
   back, home:()=>home(),
@@ -1149,7 +1155,7 @@ const A = {
       else if(v-ant>D.cfg.saltoMax) prob=`O número informado está <b>${fmtN(v-ant)}</b> peças acima da última leitura, acima do limite de ${fmtN(D.cfg.saltoMax)}.`;
       if(prob){
         confirmBox({t:'Confira o relógio da máquina', p:`${prob} Olhe o contador de novo. Se o número estiver certo, confirme: a leitura vai para o relatório de inconsistências.`, yes:'Está certo, confirmar', no:'Corrigir número'},
-          ()=>{ R.incs.push(addInc({kind:'rel', tipo: v<ant?'Relógio menor que a última leitura':'Relógio acima do salto máximo', ref:`${maq(m).k} · ${maq(m).n}`, gav:'—', esp:fmtN(ant), inf:fmtN(v), dif:(v-ant>0?'+':'')+fmtN(v-ant), maqId:m, valor:v}));
+          ()=>{ R.incs.push(addInc({kind:'rel', tipo: v<ant?'Relógio menor que a última leitura':'Relógio acima do salto máximo', ref:`${maq(m).k} · ${maq(m).n}`, gav:'—', maq:`${maq(m).k} – ${maq(m).n}`, rel:fmtN(v), esp:fmtN(ant), inf:fmtN(v), dif:(v-ant>0?'+':'')+fmtN(v-ant), maqId:m, valor:v}));
                 R.relAnt=ant; R.relOk=false; openRetDrawer(); },
           ()=>{});
         return;
