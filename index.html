@@ -407,12 +407,12 @@ const SEED = () => ({
   pns:{d1:[{id:'p1',k:'HL4',n:'Eixo de transmissão'},{id:'p2',k:'HL6',n:'Flange de acoplamento'}],d2:[{id:'p3',k:'MNT-098',n:'Troca de ferramental'}],d3:[{id:'p4',k:'MTZ-3310',n:'Matriz de estampo 220T'}]},
   ops:{p1:[{id:'o1',k:'OP 100',n:'Torneamento'},{id:'o2',k:'OP 120',n:'Furação'}],p2:[{id:'o3',k:'OP 200',n:'Fresamento'}],p3:[{id:'o4',k:'OP 05',n:'Desmontagem'}],p4:[{id:'o5',k:'OP 15',n:'Ajuste fino'}]},
   maqs:[
-    {id:'m1',k:'SSA-1761',n:'Torno CNC Romi',dept:'d1',relogio:true},
-    {id:'m2',k:'SSA-1760',n:'Torno Mori Seiki',dept:'d1',relogio:true},
-    {id:'m3',k:'SLV-1220',n:'Centro de furação',dept:'d1',relogio:true},
-    {id:'m4',k:'MZK-0901',n:'Centro de usinagem Mazak',dept:'d1',relogio:true},
+    {id:'m1',k:'SSA-1761',n:'Torno CNC Romi',dept:'d1',relogio:true,codRel:'R-1761'},
+    {id:'m2',k:'SSA-1760',n:'Torno Mori Seiki',dept:'d1',relogio:true,codRel:'R-1760'},
+    {id:'m3',k:'SLV-1220',n:'Centro de furação',dept:'d1',relogio:true,codRel:'R-1220'},
+    {id:'m4',k:'MZK-0901',n:'Centro de usinagem Mazak',dept:'d1',relogio:true,codRel:'R-0901'},
     {id:'m5',k:'BAN-0003',n:'Bancada de manutenção 3',dept:'d2',relogio:false},
-    {id:'m6',k:'PRS-0220',n:'Prensa 220T',dept:'d3',relogio:true},
+    {id:'m6',k:'PRS-0220',n:'Prensa 220T',dept:'d3',relogio:true,codRel:'R-0220'},
   ],
   opMaq:{o1:['m1','m2'],o2:['m3'],o3:['m4'],o4:['m5'],o5:['m6']},
   ests:{m1:[{id:'e1',k:'L.1',n:'Torneamento linha 1'},{id:'e2',k:'L.2',n:'Torneamento linha 2'}],m2:[{id:'e3',k:'L.1',n:'Torneamento linha 1'}],m3:[{id:'e4',k:'L.1',n:'Furação linha 1'}],m4:[{id:'e5',k:'FF',n:'Fresamento de face'}],m5:[{id:'e6',k:'DG',n:'Desmontagem geral'}],m6:[{id:'e7',k:'AJ',n:'Ajuste de matriz'}]},
@@ -905,12 +905,12 @@ V.estoque = () => {
 
 /* ---------------- RELATÓRIOS ---------------- */
 const REP={
-  ret:{t:'Retiradas', f:'relatorio_retiradas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade'],['dept','Departamento'],['pn','PN'],['op','Operação'],['maq','Máquina'],['est','Estágio'],['rel','Relógio informado'],['relAnt','Última leitura'],['cont','Contagem (esperado / contado)'],['div','Divergência'],['gav','Gaveta de origem']], fil:[['user','Colaborador'],['nome','Ferramenta'],['maq','Máquina'],['div','Divergência']]},
+  ret:{t:'Retiradas', f:'relatorio_retiradas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade'],['dept','Departamento'],['pn','PN'],['op','Operação'],['maq','Máquina'],['est','Estágio'],['codRel','Código do relógio'],['rel','Relógio informado'],['relAnt','Última leitura'],['cont','Contagem (esperado / contado)'],['div','Divergência'],['gav','Gaveta de origem']], fil:[['user','Colaborador'],['nome','Ferramenta'],['maq','Máquina'],['div','Divergência']]},
   dev:{t:'Devoluções', f:'relatorio_devolucoes', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['qtd','Quantidade devolvida'],['gav','Gaveta'],['ult','Última contagem antes'],['cont','Contagem (esperado / contado)'],['div','Divergência'],['depois','Estoque da gaveta após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta'],['div','Divergência']]},
   ab:{t:'Abastecimentos', f:'relatorio_abastecimentos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Usuário'],['nome','Ferramenta'],['sku','Código / SKU'],['gav','Gaveta'],['qtd','Quantidade abastecida'],['depois','Estoque após'],['leit','Leitura de código']], fil:[['user','Colaborador'],['nome','Ferramenta'],['gav','Gaveta']]},
   abt:{t:'Aberturas de gaveta', f:'relatorio_aberturas', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['gav','Gaveta'],['ferr','Ferramenta'],['estoque','Estoque na gaveta'],['motivo','Motivo']], fil:[['user','Colaborador'],['gav','Gaveta'],['motivo','Motivo']]},
   acc:{t:'Acessos', f:'relatorio_acessos', cols:[['data','Data e hora'],['user','Nome do usuário'],['mat','Matrícula'],['metodo','Forma de entrada'],['res','Resultado']], fil:[['user','Colaborador'],['metodo','Forma de entrada'],['res','Resultado']]},
-  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['nivel','Nível'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['maq','Máquina'],['rel','Relógio'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['nivel','Nível'],['tipo','Tipo'],['maq','Máquina'],['user','Colaborador'],['status','Tratativa']]},
+  inc:{t:'Inconsistências', f:'relatorio_inconsistencias', cols:[['data','Data e hora'],['nivel','Nível'],['tipo','Tipo'],['ref','Ferramenta / máquina'],['gav','Gaveta'],['maq','Máquina'],['codRel','Código do relógio'],['rel','Relógio'],['esp','Esperado'],['inf','Informado'],['dif','Diferença'],['user','Nome do usuário'],['status','Tratativa']], fil:[['nivel','Nível'],['tipo','Tipo'],['maq','Máquina'],['user','Colaborador'],['status','Tratativa']]},
 };
 let RS={tab:'ret', f:{ret:{},dev:{},ab:{},inc:{},acc:{},abt:{}}};
 function repRows(){
@@ -1022,8 +1022,8 @@ V.config = () => {
       </tbody></table></div>
     </div>
     <div class="card pad"><div class="sec-t">${I.cfg} Máquinas</div>
-      <table class="ct"><thead><tr><th>Máquina</th><th>Departamento</th><th>Tem relógio</th><th>Última leitura</th></tr></thead><tbody>
-      ${D.maqs.map((m,i)=>`<tr><td><b>${esc(m.k)}</b> · ${esc(m.n)}</td><td>${esc(D.depts.find(d=>d.id===m.dept).k)}</td><td><label class="sw"><input type="checkbox" data-mr="${i}" ${m.relogio?'checked':''}><i></i></label></td><td>${D.relogio[m.id]?`${fmtN(D.relogio[m.id].v)} <span style="color:var(--muted);font-size:12px">em ${D.relogio[m.id].em}</span>`:'—'}</td></tr>`).join('')}
+      <table class="ct"><thead><tr><th>Máquina</th><th>Departamento</th><th>Tem relógio</th><th>Código do relógio</th><th>Última leitura</th></tr></thead><tbody>
+      ${D.maqs.map((m,i)=>`<tr><td><b>${esc(m.k)}</b> · ${esc(m.n)}</td><td>${esc(D.depts.find(d=>d.id===m.dept).k)}</td><td><label class="sw"><input type="checkbox" data-mr="${i}" ${m.relogio?'checked':''}><i></i></label></td><td>${esc(m.codRel||'—')}</td><td>${D.relogio[m.id]?`${fmtN(D.relogio[m.id].v)} <span style="color:var(--muted);font-size:12px">em ${D.relogio[m.id].em}</span>`:'—'}</td></tr>`).join('')}
       </tbody></table>
     </div>
   </div>`;
@@ -1075,7 +1075,7 @@ function retCtx(){
   // máquina e relógio da retirada em andamento (para o relatório de inconsistências)
   if(!R||!R.sku||!S.screen.startsWith('ret')) return {maq:'—', rel:'—'};
   const m=machineOfRet();
-  return {maq:m?`${maq(m).k} – ${maq(m).n}`:'—', rel:R.relogio?fmtN(R.relogio):'—'};
+  return {maq:m?`${maq(m).k} – ${maq(m).n}`:'—', codRel:m&&maq(m).codRel||'—', rel:R.relogio?fmtN(R.relogio):'—'};
 }
 function addInc(r){ const rec={data:now(), user:S.user.nome, nivel:'Inconsistência', ...retCtx(), ...r}; D.log.inc.push(rec); return rec; }
 
@@ -1155,7 +1155,7 @@ const A = {
       else if(v-ant>D.cfg.saltoMax) prob=`O número informado está <b>${fmtN(v-ant)}</b> peças acima da última leitura, acima do limite de ${fmtN(D.cfg.saltoMax)}.`;
       if(prob){
         confirmBox({t:'Confira o relógio da máquina', p:`${prob} Olhe o contador de novo. Se o número estiver certo, confirme: a leitura vai para o relatório de inconsistências.`, yes:'Está certo, confirmar', no:'Corrigir número'},
-          ()=>{ R.incs.push(addInc({kind:'rel', tipo: v<ant?'Relógio menor que a última leitura':'Relógio acima do salto máximo', ref:`${maq(m).k} · ${maq(m).n}`, gav:'—', maq:`${maq(m).k} – ${maq(m).n}`, rel:fmtN(v), esp:fmtN(ant), inf:fmtN(v), dif:(v-ant>0?'+':'')+fmtN(v-ant), maqId:m, valor:v}));
+          ()=>{ R.incs.push(addInc({kind:'rel', tipo: v<ant?'Relógio menor que a última leitura':'Relógio acima do salto máximo', ref:`${maq(m).k} · ${maq(m).n}`, gav:'—', maq:`${maq(m).k} – ${maq(m).n}`, codRel:maq(m).codRel||'—', rel:fmtN(v), esp:fmtN(ant), inf:fmtN(v), dif:(v-ant>0?'+':'')+fmtN(v-ant), maqId:m, valor:v}));
                 R.relAnt=ant; R.relOk=false; openRetDrawer(); },
           ()=>{});
         return;
@@ -1310,7 +1310,7 @@ function commitRet(){
     const m=machineOfRet(), lvl=i=>{ if(i>=R.path.length) return '—'; const c=children(i,R.path.slice(0,i)).find(x=>x.id===R.path[i]); return `${c.k} – ${c.n}`; };
     if(needClock()&&R.relOk) D.relogio[m]={v:+R.relogio,em:now(),por:S.user.nome};
     D.log.ret.push({data:now(),user:S.user.nome,mat:S.user.u,nome:sku(R.sku).nome,sku:R.sku,qtd:R.qtd,
-      dept:lvl(0),pn:lvl(1),op:lvl(2),maq:m?`${maq(m).k} – ${maq(m).n}`:'—',est:lvl(4),
+      dept:lvl(0),pn:lvl(1),op:lvl(2),maq:m?`${maq(m).k} – ${maq(m).n}`:'—',est:lvl(4),codRel:m&&maq(m).codRel||'—',
       rel:R.relogio?fmtN(R.relogio):'—',relAnt:R.relAnt!=null?fmtN(R.relAnt):'—',
       cont:`${R.cnt.esp} / ${R.cnt.inf}`,div:R.cnt.ok?'Não':'Sim',gav:R.gaveta});
     if(R.earlyInc&&!R.earlyInc.status) R.earlyInc.status='Resolvida: contagem informada depois';
